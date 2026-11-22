@@ -1,0 +1,51 @@
+# Уровни 8 и 10: приложение + Redis, ограничения процесса app.
+services:
+  app:
+    build: .
+    ports:
+      - "${APP_PORT:-8080}:8000"          # наружу публикуется только app
+    environment:
+      PORT: "8000"
+      GREETING: "${GREETING:-Hello, Docker!}"
+      STORAGE: redis
+      REDIS_URL: redis://redis:6379/0     # имя сервиса, не localhost
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:                          # готовность = доступно хранилище
+      test:
+        - CMD
+        - python
+        - -c
+        - "import os, urllib.request; urllib.request.urlopen('http://127.0.0.1:%s/readyz' % os.environ['PORT'], timeout=2)"
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+    # --- ограничения процесса (уровень 10) ---
+    user: "10001:10001"                   # не root
+    read_only: true                       # корневая ФС только для чтения
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m                       # не больше 256 MiB RAM
+    memswap_limit: 256m                   # и без дополнительного swap
+    cpus: 1.0                             # не больше 1 ядра
+    restart: unless-stopped
+
+  redis:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "everysec"]
+    volumes:
+      - redis-data:/data                  # AOF-журнал на диске
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 3s
+    restart: unless-stopped
+    # ports не указан: Redis доступен только внутри сети Compose
+
+volumes:
+  redis-data:

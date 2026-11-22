@@ -1,0 +1,17 @@
+# Уровень 6: одно приложение + SQLite в именованном volume.
+services:
+  app:
+    build: .
+    ports:
+      - "${APP_PORT:-8080}:8000"
+    environment:
+      PORT: "8000"
+      GREETING: "${GREETING:-Hello, Docker!}"
+      STORAGE: sqlite
+      DATA_FILE: /data/counter.db
+    volumes:
+      - counter-data:/data
+    restart: unless-stopped
+
+volumes:
+  counter-data:
